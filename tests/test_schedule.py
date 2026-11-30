@@ -3,7 +3,7 @@
 from datetime import date, timedelta
 
 from planner import parse_days_off
-from schedule import build_schedule, course_weights, split_day
+from schedule import build_schedule, course_weights, days_until, split_day
 
 
 def courses_for_test():
@@ -172,3 +172,18 @@ def test_parse_days_off_rejects_unknown_days():
 
     with pytest.raises(SystemExit):
         parse_days_off("funday")
+
+
+def test_days_until_accepts_legacy_compact_dates():
+    # deadlines stored before the Nov 24 canonical-date fix can still sit
+    # in the DB as "20261201"; days_until split on "-" and crashed on them
+    today = date(2026, 11, 30)
+    assert days_until("20261201", today) == 1
+    assert days_until("2026-12-01", today) == 1
+
+
+def test_course_weights_accepts_legacy_compact_due():
+    today = date(2026, 11, 30)
+    weights = course_weights(
+        [{"id": 1, "name": "Math", "nearest_due": "20261201"}], today)
+    assert weights[1] > 0

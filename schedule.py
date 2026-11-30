@@ -29,8 +29,10 @@ BLOCK_MINUTES = 5      # round allocations to 5-minute blocks
 
 def days_until(iso_date, today=None):
     today = today or date.today()
-    year, month, day = (int(part) for part in iso_date.split("-"))
-    return (date(year, month, day) - today).days
+    # fromisoformat accepts both "2026-12-01" and the compact "20261201":
+    # deadlines stored before the canonical-date fix can still sit in
+    # the DB in compact form, and splitting on "-" crashed on those.
+    return (date.fromisoformat(iso_date) - today).days
 
 
 def course_weights(courses, today=None):
