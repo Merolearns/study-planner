@@ -135,9 +135,14 @@ def cmd_plan(conn, args):
 
     course_info = []
     for course in courses:
+        # nearest incomplete deadline, overdue ones included:
+        # course_weights pins past-due deadlines at the max weight, but
+        # filtering to due_date >= date('now') hid them, so a course
+        # whose only deadline was already late got baseline minutes --
+        # the course you are most behind on got the least study time.
         nearest = conn.execute(
             "SELECT due_date FROM deadlines WHERE course_id = ? AND done = 0 "
-            "AND due_date >= date('now') ORDER BY due_date LIMIT 1",
+            "ORDER BY due_date LIMIT 1",
             (course["id"],),
         ).fetchone()
         course_info.append(

@@ -122,9 +122,13 @@ def generate_plan(conn, hours_per_day, start, days_off):
     courses = conn.execute("SELECT id, name FROM courses").fetchall()
     course_info = []
     for course in courses:
+        # nearest incomplete deadline, overdue ones included -- same
+        # fix as planner.cmd_plan: the date('now') filter hid past-due
+        # deadlines from course_weights, so the most-overdue course
+        # got baseline minutes instead of the max-weight pin.
         nearest = conn.execute(
             "SELECT due_date FROM deadlines WHERE course_id = ? AND done = 0 "
-            "AND due_date >= date('now') ORDER BY due_date LIMIT 1",
+            "ORDER BY due_date LIMIT 1",
             (course["id"],),
         ).fetchone()
         course_info.append(

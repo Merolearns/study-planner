@@ -175,6 +175,44 @@ def test_plan_generation_renders_real_schedule_math(client):
         assert f"{item['minutes']} min" in html
 
 
+def test_plan_gives_overdue_course_the_most_time(client):
+    # same regression as the CLI: generate_plan filtered nearest_due
+    # to upcoming deadlines only, so an overdue-only course got
+    # baseline minutes instead of the max-weight pin
+    conn = db.connect()
+    today = date.today()
+    ids = {}
+    for name, offset in (("Overdue", -2), ("Future", 7)):
+        cur = conn.execute(
+            "INSERT INTO courses (name, hours_per_week) VALUES (?, ?)",
+            (name, 5.0),
+        )
+        ids[name] = cur.lastrowid
+        conn.execute(
+            "INSERT INTO deadlines (course_id, title, due_date) VALUES (?, ?, ?)",
+            (ids[name], "work", (today + timedelta(days=offset)).isoformat()),
+        )
+    conn.commit()
+    conn.close()
+    resp = client.post(
+        "/plan",
+        data={"hours": "2", "start": today.isoformat(), "days_off": ""},
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    conn = db.connect()
+    day0 = {
+        row["name"]: row["minutes"]
+        for row in conn.execute(
+            "SELECT c.name AS name, s.minutes AS minutes FROM schedule_items s "
+            "JOIN courses c ON c.id = s.course_id "
+            "WHERE s.day = (SELECT MIN(day) FROM schedule_items)"
+        )
+    }
+    conn.close()
+    assert day0["Overdue"] > day0["Future"]
+
+
 def test_plan_with_days_off_skips_weekend(client):
     conn = db.connect()
     _seed(conn)

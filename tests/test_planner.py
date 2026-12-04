@@ -95,3 +95,35 @@ def test_plan_rejects_non_positive_hours(tmp_path, monkeypatch):
         with pytest.raises(SystemExit, match="more than 0"):
             planner.cmd_plan(conn, args)
     conn.close()
+
+
+def test_plan_gives_overdue_course_the_most_time(tmp_path, monkeypatch):
+    # course_weights pins past-due deadlines at the max weight, but
+    # cmd_plan filtered nearest_due to due_date >= date('now'), so a
+    # course whose only deadline was already late got baseline minutes
+    # -- less than a course due next week.
+    from datetime import date, timedelta
+
+    conn = _conn(tmp_path, monkeypatch)
+    parser = build_parser()
+    today = date.today()
+    for name, offset in (("Overdue", -2), ("Future", 7)):
+        args = parser.parse_args(["course", "add", name])
+        planner.cmd_course_add(conn, args)
+        args = parser.parse_args([
+            "deadline", "add", name, "work",
+            (today + timedelta(days=offset)).isoformat(),
+        ])
+        planner.cmd_deadline_add(conn, args)
+    args = parser.parse_args(["plan", "--hours", "2"])
+    planner.cmd_plan(conn, args)
+    day0 = {
+        row["name"]: row["minutes"]
+        for row in conn.execute(
+            "SELECT c.name AS name, s.minutes AS minutes FROM schedule_items s "
+            "JOIN courses c ON c.id = s.course_id "
+            "WHERE s.day = (SELECT MIN(day) FROM schedule_items)"
+        )
+    }
+    assert day0["Overdue"] > day0["Future"]
+    conn.close()
