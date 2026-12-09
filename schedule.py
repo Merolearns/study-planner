@@ -64,7 +64,9 @@ def split_day(total_minutes, weights):
     assigned = 0
     for course_id, weight in weights.items():
         share = weight / total_weight
-        blocks = round(total_minutes * share / BLOCK_MINUTES)
+        # int(x + 0.5), not round(): round() is half-to-even, so an exact
+        # half-block share (2.5 min) rounded to 0 and dropped the course
+        blocks = int(total_minutes * share / BLOCK_MINUTES + 0.5)
         minutes = blocks * BLOCK_MINUTES
         allocations[course_id] = minutes
         assigned += minutes

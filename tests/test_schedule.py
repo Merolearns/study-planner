@@ -79,6 +79,16 @@ def test_split_day_overshoot_small_total():
     assert len(alloc) == 4
 
 
+def test_split_day_half_block_share_keeps_every_course():
+    # 10 minutes across 4 equal courses is exactly half a 5-minute
+    # block each; round() is half-to-even, so round(0.5) == 0 zeroed
+    # every course and the leftover path gave the whole day to course 1
+    alloc = split_day(10, {i: 1.0 for i in range(1, 5)})
+    assert sum(alloc.values()) == 10
+    assert len(alloc) == 4
+    assert max(alloc.values()) - min(alloc.values()) <= 1
+
+
 def test_split_day_non_block_total():
     # total that isn't a multiple of 5 still sums exactly
     alloc = split_day(23, {1: 1.0, 2: 1.0, 3: 1.0})
