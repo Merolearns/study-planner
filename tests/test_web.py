@@ -374,3 +374,37 @@ def test_quiz_get_and_review_get_render(client):
     assert client.get("/plan").status_code == 200
     # without the key set, the environment variable is absent
     assert "GEMINI_API_KEY" not in os.environ
+
+
+def test_plan_starting_next_week_does_not_carry_unmissed_days(client):
+    # carryover used the new plan's start date as the "missed" cutoff,
+    # so planning a week ahead counted the whole current plan as
+    # missed and dumped it on day one (960 min at 2 hrs/day)
+    conn = db.connect()
+    conn.execute(
+        "INSERT INTO courses (name, hours_per_week) VALUES ('Math', 5.0)"
+    )
+    conn.commit()
+    conn.close()
+    today = date.today()
+    client.post(
+        "/plan",
+        data={"hours": "2", "start": today.isoformat(), "days_off": ""},
+    )
+    client.post(
+        "/plan",
+        data={
+            "hours": "2",
+            "start": (today + timedelta(days=7)).isoformat(),
+            "days_off": "",
+        },
+    )
+    conn = db.connect()
+    totals = [
+        row[0]
+        for row in conn.execute(
+            "SELECT SUM(minutes) FROM schedule_items GROUP BY day"
+        )
+    ]
+    conn.close()
+    assert totals and all(total == 120 for total in totals)

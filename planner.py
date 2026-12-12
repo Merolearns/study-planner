@@ -159,13 +159,17 @@ def cmd_plan(conn, args):
         sys.exit("error: --start must be YYYY-MM-DD")
 
     # minutes planned for days that already passed are missed, not done --
-    # roll them onto the first day of the new plan instead of dropping them
+    # roll them onto the first day of the new plan instead of dropping
+    # them. Cap the cutoff at today: planning ahead used the future
+    # start date, so the whole current plan counted as "missed" and
+    # landed on day one.
+    cutoff = min(start, date.today())
     carryover = {
         row["course_id"]: row["minutes"]
         for row in conn.execute(
             "SELECT course_id, SUM(minutes) AS minutes FROM schedule_items "
             "WHERE day < ? GROUP BY course_id",
-            (start.isoformat(),),
+            (cutoff.isoformat(),),
         ).fetchall()
     }
 
