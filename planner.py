@@ -45,6 +45,13 @@ def cmd_course_add(conn, args):
         # False to everything), so check finiteness first -- otherwise a
         # NaN lands in the DB as NULL with no complaint
         sys.exit("error: --hours must be more than 0")
+    # name is UNIQUE but case-sensitive, while find_course matches
+    # case-insensitively -- "Math" and "math" both inserted, and every
+    # name-addressed command silently landed on whichever came first
+    if conn.execute(
+        "SELECT 1 FROM courses WHERE lower(name) = lower(?)", (args.name,)
+    ).fetchone():
+        sys.exit(f"error: course '{args.name}' already exists")
     try:
         conn.execute(
             "INSERT INTO courses (name, hours_per_week) VALUES (?, ?)",

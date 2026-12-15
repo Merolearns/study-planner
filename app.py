@@ -253,6 +253,12 @@ def add_course():
     try:
         if not name:
             error = "course name can't be empty"
+        elif not error and conn.execute(
+            # UNIQUE is case-sensitive but lookups are not: "Math" and
+            # "math" would both insert and name lookups hit the first
+            "SELECT 1 FROM courses WHERE lower(name) = lower(?)", (name,)
+        ).fetchone():
+            error = f"course '{name}' already exists"
         elif not error:
             try:
                 conn.execute(

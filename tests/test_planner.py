@@ -53,6 +53,21 @@ def test_course_add_duplicate_still_reported(tmp_path, monkeypatch):
     conn.close()
 
 
+def test_course_add_case_variant_is_a_duplicate(tmp_path, monkeypatch):
+    # UNIQUE is case-sensitive but find_course is not, so "math" used
+    # to insert next to "Math" and stay unreachable by name
+    conn = _conn(tmp_path, monkeypatch)
+    parser = build_parser()
+    planner.cmd_course_add(conn, parser.parse_args(["course", "add", "Math"]))
+    for variant in ("math", "MATH"):
+        with pytest.raises(SystemExit, match="already exists"):
+            planner.cmd_course_add(
+                conn, parser.parse_args(["course", "add", variant])
+            )
+    assert conn.execute("SELECT COUNT(*) FROM courses").fetchone()[0] == 1
+    conn.close()
+
+
 def test_course_add_db_failure_is_not_reported_as_duplicate():
     import sqlite3
 
