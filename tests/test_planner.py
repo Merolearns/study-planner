@@ -142,3 +142,17 @@ def test_plan_gives_overdue_course_the_most_time(tmp_path, monkeypatch):
     }
     assert day0["Overdue"] > day0["Future"]
     conn.close()
+
+
+def test_course_add_rejects_blank_and_strips_padding(tmp_path, monkeypatch):
+    # the CLI stored the name raw: a blank course, or " Math " padded,
+    # which find_course's exact match could never find again -- the web
+    # form already strips and rejects blanks
+    conn = _conn(tmp_path, monkeypatch)
+    parser = build_parser()
+    with pytest.raises(SystemExit, match="can't be empty"):
+        planner.cmd_course_add(conn, parser.parse_args(["course", "add", "   "]))
+    planner.cmd_course_add(conn, parser.parse_args(["course", "add", "  Math  "]))
+    assert conn.execute("SELECT name FROM courses").fetchone()[0] == "Math"
+    assert planner.find_course(conn, "Math")["name"] == "Math"
+    conn.close()

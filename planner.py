@@ -40,6 +40,12 @@ def find_course(conn, name):
 
 
 def cmd_course_add(conn, args):
+    # The web form strips the name and rejects a blank one, but the CLI
+    # stored it raw -- a blank course, or " Math " padded, which
+    # find_course's exact lower() match then could never find again.
+    args.name = args.name.strip()
+    if not args.name:
+        sys.exit("error: course name can't be empty")
     if not math.isfinite(args.hours) or args.hours <= 0:
         # float("nan") / float("inf") slip past `<= 0` (NaN compares
         # False to everything), so check finiteness first -- otherwise a
