@@ -111,7 +111,11 @@ def build_schedule(courses, hours_per_day=2.0, start=None, days=7,
     start = start or date.today()
     days_off = set(days_off or ())
     carryover = dict(carryover or {})
-    total_minutes = int(hours_per_day * 60)
+    # A day only has 24 hours in it, and the callers' "more than 0"
+    # check lets any finite value through -- 1e308 passed it and
+    # hours * 60 overflowed to inf, so int() died with OverflowError
+    # and `plan --hours 1e308` traced back. Cap at a full day.
+    total_minutes = int(min(hours_per_day, 24) * 60)
     weights = course_weights(courses, start)
     id_to_name = {c["id"]: c["name"] for c in courses}
 

@@ -192,6 +192,13 @@ def test_days_until_accepts_legacy_compact_dates():
     assert days_until("2026-12-01", today) == 1
 
 
+def test_huge_hours_capped_at_a_full_day():
+    # 1e308 is finite, so the callers' "more than 0" check passes it,
+    # and hours * 60 overflowed to inf -- int() raised OverflowError
+    plan = build_schedule(courses_for_test(), hours_per_day=1e308, days=1)
+    assert sum(p["minutes"] for p in plan) == 24 * 60
+
+
 def test_course_weights_accepts_legacy_compact_due():
     today = date(2026, 11, 30)
     weights = course_weights(
